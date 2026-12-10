@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Чистый воздух — г. Манас</title>
+    <!-- Подключаем шрифт Inter для чистой и современной типографики -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Подключаем Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(15, 23, 42, 0.05)',
+                        'card': '0 10px 30px -5px rgba(15, 23, 42, 0.06)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Плавная прокрутка и базовые настройки */
+        html {
+            scroll-behavior: smooth;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Скрытие полосы прокрутки для горизонтального списка районов на мобильных */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Плавная анимация дуги прогресса */
+        .gauge-arc {
+            transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+        }
+        /* Анимация появления элементов */
+        .fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+    <!-- ===================================================================== -->
+    <!-- ШАПКА САЙТА (HEADER)                                                  -->
+    <!-- ===================================================================== -->
+    <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/70">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Логотип и название города -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                    <!-- Иконка свежего ветра/листа -->
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>
+                        <path d="M9.6 4.6A2 2 0 1 1 11 8H2"/>
+                        <path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-bold text-slate-900 text-base sm:text-lg leading-tight">Воздух Манаса</span>
+                        <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Кыргызстан</span>
+                    </div>
+                    <p id="last-updated-text" class="text-xs text-slate-500">Демо-данные • Обновлено только что</p>
+                </div>
+            </div>
+
+            <!-- Переключатель источника данных (Демо / Живой API Open-Meteo) -->
+            <div class="flex items-center gap-2">
+                <button id="toggle-api-btn" onclick="toggleDataSource()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition active:scale-95" title="Переключить между демо-данными и живым Open-Meteo API">
+                    <span id="source-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="source-label">Демо-режим</span>
+                    <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M7 10l5 5 5-5"/>
+                    </svg>
+                </button>
+                <button onclick="openInfoModal()" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition" aria-label="Как считается индекс">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 16v-4"/>
+                        <path d="M12 8h.01"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- ОСНОВНОЙ КОНТЕНТ                                                      -->
+    <!-- ===================================================================== -->
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-14 space-y-6">
+
+        <!-- Уведомление / Статус загрузки API (появляется при переключении режима) -->
+        <div id="status-banner" class="hidden rounded-2xl px-4 py-3 text-sm font-medium flex items-center justify-between gap-3 fade-in">
+            <span id="status-banner-text">Загрузка данных...</span>
+            <button onclick="hideStatusBanner()" class="text-xs opacity-70 hover:opacity-100">Закрыть</button>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- 1. ВЫБОР РАЙОНА ГОРОДА МАНАС                                      -->
+        <!-- ================================================================= -->
+        <section aria-label="Выбор района города Манас">
+            <div class="flex items-center justify-between mb-2.5">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Район города Манас</h2>
+                <span id="district-coords" class="text-xs text-slate-400 hidden sm:inline">40.933° с.ш., 73.000° в.д.</span>
+            </div>
+            <!-- Горизонтальная лента удобных крупных кнопок -->
+            <div id="districts-container" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <!-- Кнопки районов генерируются через JavaScript -->
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 2. ГЛАВНЫЙ ЭКРАН: ИНДЕКС ЧИСТОТЫ ВОЗДУХА И РЕКОМЕНДАЦИИ           -->
+        <!-- ================================================================= -->
+        <section id="hero-card" class="bg-white rounded-3xl p-6 sm:p-8 shadow-card border border-slate-100 transition-colors duration-300">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 items-center">
+                
+                <!-- Левая часть: Наглядная круговая шкала (0–100, где выше = чище) -->
+                <div class="md:col-span-5 flex flex-col items-center justify-center">
+                    <div class="relative w-48 h-48 sm:w-52 sm:h-52 flex items-center justify-center">
+                        <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                            <!-- Фоновый круг шкалы -->
+                            <circle cx="60" cy="60" r="50" fill="none" stroke="#f1f5f9" stroke-width="11" stroke-linecap="round"/>
+                            <!-- Активная цветная дуга прогресса -->
+                            <circle id="gauge-progress" class="gauge-arc" cx="60" cy="60" r="50" fill="none" stroke="#10b981" stroke-width="11" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="60"/>
+                        </svg>
+                        <!-- Центральная цифра индекса -->
+                        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <span class="text-xs font-medium text-slate-400 uppercase tracking-wide">Индекс чистоты</span>
+                            <span id="purity-score" class="text-5xl sm:text-6xl font-extrabold tracking-tight text-slate-900 my-0.5">86</span>
+                            <span class="text-xs font-medium text-slate-400">из 100 баллов</span>
+                        </div>
+                    </div>
+                    <!-- Подсказка по шкале -->
+                    <p class="text-xs text-slate-400 mt-1 text-center">Чем выше балл, тем чище и свежее воздух</p>
+                </div>
+
+                <!-- Правая часть: Статус и живые рекомендации на день -->
+                <div class="md:col-span-7 space-y-4">
+                    <div>
+                        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-semibold mb-2.5" id="status-badge">
+                            <span id="status-badge-dot" class="w-2.5 h-2.5 rounded-full"></span>
+                            <span id="status-title">Чистый воздух</span>
+                        </div>
+                        <h1 id="selected-district-title" class="text-xl sm:text-2xl font-bold text-slate-900">
+                            Центр (пл. Эркиндик / ЦУМ)
+                        </h1>
+                        <p id="status-summary" class="text-slate-600 text-sm sm:text-base mt-1.5 leading-relaxed">
+                            Воздух свежий и насыщенный кислородом. Отличное время для прогулок с детьми, занятий спортом и сквозного проветривания дома.
+                        </p>
+                    </div>
+
+                    <!-- Быстрые рекомендации-иконки (3 понятных действия) -->
+                    <div class="grid grid-cols-3 gap-2.5 pt-2">
+                        <!-- Прогулки -->
+                        <div class="bg-slate-50/90 rounded-2xl p-3 border border-slate-100">
+                            <div class="text-lg mb-1" id="rec-walk-icon">🚶</div>
+                            <div class="text-xs text-slate-400 font-medium">Прогулки</div>
+                            <div class="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5" id="rec-walk-text">Можно смело</div>
+                        </div>
+                        <!-- Проветривание -->
+                        <div class="bg-slate-50/90 rounded-2xl p-3 border border-slate-100">
+                            <div class="text-lg mb-1" id="rec-window-icon">🪟</div>
+                            <div class="text-xs text-slate-400 font-medium">Окна</div>
+                            <div class="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5" id="rec-window-text">Проветривать</div>
+                        </div>
+                        <!-- Защита / Спорт -->
+                        <div class="bg-slate-50/90 rounded-2xl p-3 border border-slate-100">
+                            <div class="text-lg mb-1" id="rec-sport-icon">🏃</div>
+                            <div class="text-xs text-slate-400 font-medium">Пробежка</div>
+                            <div class="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5" id="rec-sport-text">Без ограничений</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 3. КЛЮЧЕВЫЕ ПОКАЗАТЕЛИ ПРОСТЫМ ЯЗЫКОМ                             -->
+        <!-- ================================================================= -->
+        <section aria-label="Ключевые показатели атмосферы">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">Из чего складывается воздух сейчас</h2>
+                <span class="text-xs text-slate-400">Понятная расшифровка</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <!-- Карточка PM2.5 -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Мелкая пыль PM2.5</span>
+                            <span id="pm25-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Норма</span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="pm25-val" class="text-2xl sm:text-3xl font-bold text-slate-900">9.4</span>
+                            <span class="text-xs font-medium text-slate-400">мкг/м³</span>
+                        </div>
+                    </div>
+                    <p id="pm25-desc" class="text-xs text-slate-500 mt-3 leading-relaxed">
+                        Микрочастицы почти отсутствуют. Легко дышится даже людям с чувствительными лёгкими.
+                    </p>
+                </div>
+
+                <!-- Карточка PM10 -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Крупная пыль PM10</span>
+                            <span id="pm10-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Норма</span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="pm10-val" class="text-2xl sm:text-3xl font-bold text-slate-900">18.2</span>
+                            <span class="text-xs font-medium text-slate-400">мкг/м³</span>
+                        </div>
+                    </div>
+                    <p id="pm10-desc" class="text-xs text-slate-500 mt-3 leading-relaxed">
+                        Дорожной пыли и взвеси в воздухе минимум. Слизистые не раздражаются.
+                    </p>
+                </div>
+
+                <!-- Карточка Температуры -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Температура</span>
+                            <span class="text-xs font-medium text-slate-400">Ощущается комфортно</span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="temp-val" class="text-2xl sm:text-3xl font-bold text-slate-900">+19°</span>
+                            <span class="text-xs font-medium text-slate-400">Цельсия</span>
+                        </div>
+                    </div>
+                    <p id="temp-desc" class="text-xs text-slate-500 mt-3 leading-relaxed">
+                        Комфортная температура помогает воздуху естественным образом перемешиваться.
+                    </p>
+                </div>
+
+                <!-- Карточка Влажности -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Влажность</span>
+                            <span id="humidity-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">Оптимально</span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="humidity-val" class="text-2xl sm:text-3xl font-bold text-slate-900">48%</span>
+                            <span class="text-xs font-medium text-slate-400">относительная</span>
+                        </div>
+                    </div>
+                    <p id="humidity-desc" class="text-xs text-slate-500 mt-3 leading-relaxed">
+                        Идеальная влажность (40–60%): воздух не пересушивает горло и прибивает пыль.
+                    </p>
+                </div>
+
+                <!-- Карточка Ветра -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100 flex flex-col justify-between sm:col-span-2 lg:col-span-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Свежий ветер</span>
+                            <span id="wind-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Проветривает город</span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="wind-val" class="text-2xl sm:text-3xl font-bold text-slate-900">3.4</span>
+                            <span class="text-xs font-medium text-slate-400">м/с • <span id="wind-dir">горный бриз (С-В)</span></span>
+                        </div>
+                    </div>
+                    <p id="wind-desc" class="text-xs text-slate-500 mt-3 leading-relaxed">
+                        Лёгкий поток воздуха со стороны предгорий обновляет атмосферу города и не даёт выхлопам застаиваться на улицах.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 4. ДИНАМИКА ЗА ДЕНЬ И НЕДЕЛЮ (ИНТЕРАКТИВНЫЙ ГРАФИК)               -->
+        <!-- ================================================================= -->
+        <section class="bg-white rounded-3xl p-5 sm:p-7 shadow-soft border border-slate-100" aria-label="График изменения чистоты воздуха">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">Когда лучше выйти на прогулку</h2>
+                    <p id="chart-subtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">Индекс чистоты воздуха по часам (выше столбик — свежее воздух)</p>
+                </div>
+
+                <!-- Переключатель вкладок: По часам / За 7 дней -->
+                <div class="inline-flex p-1 rounded-xl bg-slate-100 self-start sm:self-auto">
+                    <button id="tab-hourly" onclick="switchChartTab('hourly')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-sm transition">
+                        Сегодня по часам
+                    </button>
+                    <button id="tab-weekly" onclick="switchChartTab('weekly')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition">
+                        За 7 дней
+                    </button>
+                </div>
+            </div>
+
+            <!-- Контейнер интерактивного графика -->
+            <div class="relative pt-2">
+                <!-- Подсказка при наведении/нажатии на столбик -->
+                <div id="chart-tooltip" class="mb-3 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs sm:text-sm">
+                    <span class="text-slate-500">Нажмите на любой столбик графика, чтобы увидеть детали:</span>
+                    <span id="chart-selected-detail" class="font-semibold text-slate-800">Сейчас: 86 баллов (Чисто)</span>
+                </div>
+
+                <!-- Область построения столбчатой диаграммы -->
+                <div id="chart-bars-container" class="grid grid-cols-8 gap-2 sm:gap-3 items-end h-44 sm:h-52 pt-4 pb-1 px-1 border-b border-slate-100">
+                    <!-- Столбики генерируются через JS -->
+                </div>
+
+                <!-- Подписи оси X -->
+                <div id="chart-labels-container" class="grid grid-cols-8 gap-2 sm:gap-3 pt-2 px-1 text-center">
+                    <!-- Подписи генерируются через JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 5. БЫСТРАЯ СВОДКА ПО ВСЕМ РАЙОНАМ МАНАСА                          -->
+        <!-- ================================================================= -->
+        <section class="bg-white rounded-3xl p-5 sm:p-7 shadow-soft border border-slate-100" aria-label="Сравнение районов города Манас">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">Сводка по точкам города Манас</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Нажмите на район, чтобы открыть подробные показатели</p>
+                </div>
+            </div>
+
+            <div id="districts-overview-list" class="divide-y divide-slate-100">
+                <!-- Список районов генерируется через JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- ФУТЕР                                                                 -->
+    <!-- ===================================================================== -->
+    <footer class="border-t border-slate-200/70 bg-white py-6">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+            <p>Мониторинг свежести воздуха • г. Манас, Кыргызстан</p>
+            <p>Шкала: 75–100 Чисто • 45–74 Умеренно • 0–44 Загрязнено</p>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- МОДАЛЬНОЕ ОКНО: КАК РАБОТАЕТ ИНДЕКС И ПОДКЛЮЧЕНИЕ API                 -->
+    <!-- ===================================================================== -->
+    <div id="info-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 fade-in">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900">О шкале чистоты и данных</h3>
+                <button onclick="closeInfoModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 6L6 18M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="space-y-3 text-sm text-slate-600 leading-relaxed">
+                <p>
+                    <strong>Индекс чистоты (0–100)</strong> переводит сложные научные данные о концентрации частиц PM2.5 и PM10 в понятную оценку свежести воздуха:
+                </p>
+                <ul class="space-y-2 text-xs">
+                    <li class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-emerald-500 shrink-0"></span>
+                        <span><strong>75–100 — Чистый воздух:</strong> идеально для прогулок, детей и проветривания.</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-amber-400 shrink-0"></span>
+                        <span><strong>45–74 — Умеренно:</strong> воздух нормальный, но чувствительным людям лучше не бегать вдоль дорог.</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-rose-500 shrink-0"></span>
+                        <span><strong>0–44 — Загрязнено:</strong> высокая концентрация пыли/дыма, лучше сократить прогулки и закрыть окна.</span>
+                    </li>
+                </ul>
+                <div class="p-3 rounded-2xl bg-slate-50 text-xs text-slate-500 border border-slate-100">
+                    <strong>Режим API:</strong> Вы можете в любой момент нажать кнопку <em>«Демо-режим»</em> в шапке сайта, чтобы загрузить реальные спутниковые и метеоданные Open-Meteo для координат города Манас (40.933° N, 73.000° E).
+                </div>
+            </div>
+            <button onclick="closeInfoModal()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+                Всё понятно
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT: ЛОГИКА, ТЕСТОВЫЕ ДАННЫЕ И ИНТЕГРАЦИЯ OPEN-METEO API       -->
+    <!-- ===================================================================== -->
+    <script>
+        /**
+         * 1. БАЗА ДАННЫХ РАЙОНОВ ГОРОДА МАНАС (ДЕМО-ДАННЫЕ ПО УМОЛЧАНИЮ)
+         * Содержит реалистичные показатели для разных частей города:
+         * от зелёных парковых зон до оживлённых магистралей и промзоны.
+         */
+        const DISTRICTS_DATA = [
+            {
+                id: 'center',
+                shortName: 'Центр (ЦУМ)',
+                fullName: 'Центр (пл. Эркиндик / ЦУМ)',
+                coords: { lat: 40.9333, lon: 73.0000 },
+                purityIndex: 82,
+                pm25: 11.2,
+                pm10: 21.5,
+                temp: 19,
+                humidity: 48,
+                windSpeed: 3.2,
+                windDir: 'С-В, лёгкий бриз',
+                hourly: [
+                    { label: '06:00', score: 91 },
+                    { label: '09:00', score: 78 },
+                    { label: '12:00', score: 80 },
+                    { label: '15:00', score: 82, isCurrent: true },
+                    { label: '18:00', score: 72 },
+                    { label: '21:00', score: 76 },
+                    { label: '00:00', score: 85 },
+                    { label: '03:00', score: 89 }
+                ],
+                weekly: [
+                    { label: 'Пн', score: 84 },
+                    { label: 'Вт', score: 88 },
+                    { label: 'Ср', score: 79 },
+                    { label: 'Чт', score: 82, isCurrent: true },
+                    { label: 'Пт', score: 75 },
+                    { label: 'Сб', score: 86 },
+                    { label: 'Вс', score: 90 }
+                ]
+            },
+            {
+                id: 'park',
+                shortName: 'Парк Токтогула',
+                fullName: 'Район Парка им. Токтогула',
+                coords: { lat: 40.9365, lon: 72.9945 },
+                purityIndex: 92,
+                pm25: 6.4,
+                pm10: 12.8,
+                temp: 18,
+                humidity: 53,
+                windSpeed: 3.6,
+                windDir: 'С-В, свежий поток',
+                hourly: [
+                    { label: '06:00', score: 96 },
+                    { label: '09:00', score: 90 },
+                    { label: '12:00', score: 91 },
+                    { label: '15:00', score: 92, isCurrent: true },
+                    { label: '18:00', score: 88 },
+                    { label: '21:00', score: 90 },
+                    { label: '00:00', score: 94 },
+                    { label: '03:00', score: 95 }
+                ],
+                weekly: [
+                    { label: 'Пн', score: 91 },
+                    { label: 'Вт', score: 94 },
+                    { label: 'Ср', score: 89 },
+                    { label: 'Чт', score: 92, isCurrent: true },
+                    { label: 'Пт', score: 87 },
+                    { label: 'Сб', score: 93 },
+                    { label: 'Вс', score: 95 }
+                ]
+            },
+            {
+                id: 'sputnik',
+                shortName: 'Мкр. Спутник',
+                fullName: 'Микрорайон Спутник',
+                coords: { lat: 40.9450, lon: 72.9820 },
+                purityIndex: 86,
+                pm25: 9.1,
+                pm10: 17.4,
+                temp: 18,
+                humidity: 50,
+                windSpeed: 3.8,
+                windDir: 'С, предгорный ветер',
+                hourly: [
+                    { label: '06:00', score: 93 },
+                    { label: '09:00', score: 83 },
+                    { label: '12:00', score: 85 },
+                    { label: '15:00', score: 86, isCurrent: true },
+                    { label: '18:00', score: 79 },
+                    { label: '21:00', score: 81 },
+                    { label: '00:00', score: 88 },
+                    { label: '03:00', score: 91 }
+                ],
+                weekly: [
+                    { label: 'Пн', score: 85 },
+                    { label: 'Вт', score: 89 },
+                    { label: 'Ср', score: 83 },
+                    { label: 'Чт', score: 86, isCurrent: true },
+                    { label: 'Пт', score: 80 },
+                    { label: 'Сб', score: 88 },
+                    { label: 'Вс', score: 91 }
+                ]
+            },
+            {
+                id: 'dostuk',
+                shortName: 'Мкр. Достук',
+                fullName: 'Микрорайон Достук',
+                coords: { lat: 40.9220, lon: 73.0120 },
+                purityIndex: 68,
+                pm25: 19.5,
+                pm10: 36.0,
+                temp: 20,
+                humidity: 44,
+                windSpeed: 2.1,
+                windDir: 'В, слабый ветер',
+                hourly: [
+                    { label: '06:00', score: 81 },
+                    { label: '09:00', score: 64 },
+                    { label: '12:00', score: 66 },
+                    { label: '15:00', score: 68, isCurrent: true },
+                    { label: '18:00', score: 56 },
+                    { label: '21:00', score: 61 },
+                    { label: '00:00', score: 73 },
+                    { label: '03:00', score: 79 }
+                ],
+                weekly: [
+                    { label: 'Пн', score: 71 },
+                    { label: 'Вт', score: 74 },
+                    { label: 'Ср', score: 65 },
+                    { label: 'Чт', score: 68, isCurrent: true },
+                    { label: 'Пт', score: 62 },
+                    { label: 'Сб', score: 75 },
+                    { label: 'Вс', score: 78 }
+                ]
+            },
+            {
+                id: 'station',
+                shortName: 'Вокзал / Промзона',
+                fullName: 'Район Ж/Д Вокзала и Промзоны',
+                coords: { lat: 40.9260, lon: 72.9910 },
+                purityIndex: 41,
+                pm25: 38.4,
+                pm10: 68.2,
+                temp: 21,
+                humidity: 41,
+                windSpeed: 1.5,
+                windDir: 'Штиль, слабый перенос',
+                hourly: [
+                    { label: '06:00', score: 62 },
+                    { label: '09:00', score: 42 },
+                    { label: '12:00', score: 44 },
+                    { label: '15:00', score: 41, isCurrent: true },
+                    { label: '18:00', score: 34 },
+                    { label: '21:00', score: 39 },
+                    { label: '00:00', score: 52 },
+                    { label: '03:00', score: 59 }
+                ],
+                weekly: [
+                    { label: 'Пн', score: 48 },
+                    { label: 'Вт', score: 52 },
+                    { label: 'Ср', score: 44 },
+                    { label: 'Чт', score: 41, isCurrent: true },
+                    { label: 'Пт', score: 39 },
+                    { label: 'Сб', score: 55 },
+                    { label: 'Вс', score: 61 }
+                ]
+            }
+        ];
+
+        /**
+         * 2. СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+         */
+        let state = {
+            selectedDistrictId: 'center',
+            chartTab: 'hourly', // 'hourly' или 'weekly'
+            isLiveApi: false,   // false = демо-данные, true = Open-Meteo API
+            districts: JSON.parse(JSON.stringify(DISTRICTS_DATA))
+        };
+
+        /**
+         * 3. ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ: ОПРЕДЕЛЕНИЕ СТАТУСА И ЦВЕТА ПО ИНДЕКСУ (0–100)
+         * Где 75–100 = Чистый воздух (зелёный)
+         *     45–74  = Умеренно (жёлтый/янтарный)
+         *     0–44   = Загрязнено (красный)
+         */
+        function getAirStatusConfig(score) {
+            if (score >= 75) {
+                return {
+                    label: 'Чистый воздух',
+                    shortLabel: 'Чисто',
+                    strokeColor: '#10b981', // emerald-500
+                    barClass: 'bg-emerald-500 hover:bg-emerald-600',
+                    badgeBg: 'bg-emerald-50 text-emerald-700',
+                    dotColor: 'bg-emerald-500',
+                    summary: 'Воздух свежий и насыщенный кислородом. Отличное время для прогулок с детьми, занятий спортом и сквозного проветривания комнаты.',
+                    walk: { icon: '🚶', text: 'Можно смело' },
+                    window: { icon: '🪟', text: 'Проветривать' },
+                    sport: { icon: '🏃', text: 'Без ограничений' }
+                };
+            } else if (score >= 45) {
+                return {
+                    label: 'Умеренно чистый',
+                    shortLabel: 'Умеренно',
+                    strokeColor: '#f59e0b', // amber-500
+                    barClass: 'bg-amber-400 hover:bg-amber-500',
+                    badgeBg: 'bg-amber-50 text-amber-700',
+                    dotColor: 'bg-amber-500',
+                    summary: 'Качество воздуха приемлемое, но вблизи оживлённых дорог чувствуется пыль. Обычные прогулки безопасны, а интенсивную пробежку лучше перенести в парк.',
+                    walk: { icon: '🚶', text: 'Можно гулять' },
+                    window: { icon: '🪟', text: 'На 10–15 мин' },
+                    sport: { icon: '⚠️', text: 'Лучше в парке' }
+                };
+            } else {
+                return {
+                    label: 'Воздух загрязнён',
+                    shortLabel: 'Загрязнено',
+                    strokeColor: '#f43f5e', // rose-500
+                    barClass: 'bg-rose-500 hover:bg-rose-600',
+                    badgeBg: 'bg-rose-50 text-rose-700',
+                    dotColor: 'bg-rose-500',
+                    summary: 'Повышенная концентрация мелкой пыли и выхлопов. Рекомендуется сократить время на улице, закрыть окна и при необходимости надеть защитную маску.',
+                    walk: { icon: '🏠', text: 'Сократить' },
+                    window: { icon: '🔒', text: 'Держать закрытыми' },
+                    sport: { icon: '😷', text: 'Нужна защита' }
+                };
+            }
+        }
+
+        /**
+         * 4. ПОДКЛЮЧЕНИЕ РЕАЛЬНОГО API (OPEN-METEO AIR QUALITY + WEATHER API)
+         * Получает актуальные данные для координат выбранного района города Манас
+         * без необходимости регистрировать API-ключ.
+         */
+        async function fetchAirQualityData(district) {
+            const { lat, lon } = district.coords;
+            const airUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm10,pm2_5&hourly=pm2_5&timezone=Asia%2FBishkek&forecast_days=1`;
+            const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&timezone=Asia%2FBishkek`;
+
+            const [airRes, weatherRes] = await Promise.all([
+                fetch(airUrl),
+                fetch(weatherUrl)
+            ]);
+
+            if (!airRes.ok || !weatherRes.ok) {
+                throw new Error('Не удалось получить ответ от сервера Open-Meteo');
+            }
+
+            const airData = await airRes.json();
+            const weatherData = await weatherRes.json();
+
+            const pm25 = Number((airData.current?.pm2_5 ?? district.pm25).toFixed(1));
+            const pm10 = Number((airData.current?.pm10 ?? district.pm10).toFixed(1));
+
+            // Переводим PM2.5 в понятный индекс чистоты от 0 до 100 (где 100 — идеально чисто)
+            const calculatedPurity = Math.max(5, Math.min(99, Math.round(100 - pm25 * 1.4)));
+
+            // Формируем почасовой график на основе реального прогноза PM2.5
+            let updatedHourly = district.hourly;
+            if (airData.hourly && Array.isArray(airData.hourly.pm2_5)) {
+                const targetHours = [6, 9, 12, 15, 18, 21, 23];
+                const currentHour = new Date().getHours();
+                updatedHourly = targetHours.map(h => {
+                    const val = airData.hourly.pm2_5[h] ?? pm25;
+                    const score = Math.max(5, Math.min(99, Math.round(100 - val * 1.4)));
+                    return {
+                        label: `${String(h).padStart(2, '0')}:00`,
+                        score: score,
+                        isCurrent: Math.abs(currentHour - h) <= 1
+                    };
+                });
+            }
+
+            return {
+                ...district,
+                purityIndex: calculatedPurity,
+                pm25: pm25,
+                pm10: pm10,
+                temp: Math.round(weatherData.current?.temperature_2m ?? district.temp),
+                humidity: Math.round(weatherData.current?.relative_humidity_2m ?? district.humidity),
+                windSpeed: Number(((weatherData.current?.wind_speed_10m ?? 10) / 3.6).toFixed(1)), // км/ч -> м/с
+                windDir: 'по данным метеостанции',
+                hourly: updatedHourly
+            };
+        }
+
+        /**
+         * 5. ПЕРЕКЛЮЧЕНИЕ МЕЖДУ ДЕМО-РЕЖИМОМ И ЖИВЫМ API
+         */
+        async function toggleDataSource() {
+            state.isLiveApi = !state.isLiveApi;
+            const dot = document.getElementById('source-dot');
+            const label = document.getElementById('source-label');
+            const updatedText = document.getElementById('last-updated-text');
+
+            if (!state.isLiveApi) {
+                // Возврат к демо-данным
+                state.districts = JSON.parse(JSON.stringify(DISTRICTS_DATA));
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                label.textContent = 'Демо-режим';
+                updatedText.textContent = 'Демо-данные • Обновлено только что';
+                showStatusBanner('Включён демо-режим с реалистичными данными по районам Манаса.', 'bg-slate-100 text-slate-700');
+                renderAll();
+                return;
+            }
+
+            // Включение живого API
+            dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+            label.textContent = 'Живой API';
+            showStatusBanner('Загружаем актуальные данные для города Манас с Open-Meteo...', 'bg-sky-50 text-sky-800');
+
+            try {
+                const updatedList = await Promise.all(
+                    state.districts.map(d => fetchAirQualityData(d))
+                );
+                state.districts = updatedList;
+                const nowTime = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+                updatedText.textContent = `Open-Meteo API • Обновлено в ${nowTime}`;
+                showStatusBanner('Живые данные о качестве воздуха и погоде в Манасе успешно загружены!', 'bg-emerald-50 text-emerald-800');
+                renderAll();
+            } catch (error) {
+                console.error(error);
+                state.isLiveApi = false;
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                label.textContent = 'Демо-режим';
+                showStatusBanner('Не удалось подключиться к API (возможно, нет сети). Возвращены демо-данные.', 'bg-rose-50 text-rose-700');
+            }
+        }
+
+        /**
+         * 6. ФУНКЦИИ ОТРИСОВКИ ИНТЕРФЕЙСА (UI RENDERING)
+         */
+        function renderDistrictButtons() {
+            const container = document.getElementById('districts-container');
+            container.innerHTML = '';
+
+            state.districts.forEach(district => {
+                const isSelected = district.id === state.selectedDistrictId;
+                const status = getAirStatusConfig(district.purityIndex);
+
+                const btn = document.createElement('button');
+                btn.onclick = () => selectDistrict(district.id);
+                btn.className = isSelected
+                    ? 'shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold bg-slate-900 text-white shadow-sm transition active:scale-95'
+                    : 'shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-medium bg-white text-slate-700 hover:bg-slate-100 border border-slate-200/70 transition active:scale-95';
+
+                btn.innerHTML = `
+                    <span class="w-2 h-2 rounded-full ${status.dotColor}"></span>
+                    <span>${district.shortName}</span>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function renderHeroAndMetrics(district) {
+            const status = getAirStatusConfig(district.purityIndex);
+
+            // Обновляем круговую шкалу (длина окружности r=50 равна ~314.16)
+            const circumference = 314.16;
+            const offset = circumference - (district.purityIndex / 100) * circumference;
+            const gaugeEl = document.getElementById('gauge-progress');
+            gaugeEl.style.strokeDashoffset = offset;
+            gaugeEl.style.stroke = status.strokeColor;
+
+            // Цифра индекса и текстовый статус
+            document.getElementById('purity-score').textContent = district.purityIndex;
+            const badge = document.getElementById('status-badge');
+            badge.className = `inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-semibold mb-2.5 ${status.badgeBg}`;
+            document.getElementById('status-badge-dot').className = `w-2.5 h-2.5 rounded-full ${status.dotColor}`;
+            document.getElementById('status-title').textContent = status.label;
+
+            // Название района, координаты и рекомендация
+            document.getElementById('selected-district-title').textContent = district.fullName;
+            document.getElementById('district-coords').textContent = `${district.coords.lat.toFixed(3)}° с.ш., ${district.coords.lon.toFixed(3)}° в.д.`;
+            document.getElementById('status-summary').textContent = status.summary;
+
+            // 3 карточки быстрых действий
+            document.getElementById('rec-walk-icon').textContent = status.walk.icon;
+            document.getElementById('rec-walk-text').textContent = status.walk.text;
+            document.getElementById('rec-window-icon').textContent = status.window.icon;
+            document.getElementById('rec-window-text').textContent = status.window.text;
+            document.getElementById('rec-sport-icon').textContent = status.sport.icon;
+            document.getElementById('rec-sport-text').textContent = status.sport.text;
+
+            // Карточка PM2.5
+            document.getElementById('pm25-val').textContent = district.pm25;
+            const pm25Badge = document.getElementById('pm25-badge');
+            const pm25Desc = document.getElementById('pm25-desc');
+            if (district.pm25 <= 15) {
+                pm25Badge.textContent = 'Норма';
+                pm25Badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+                pm25Desc.textContent = 'Микрочастицы почти отсутствуют. Легко дышится даже людям с чувствительными лёгкими.';
+            } else if (district.pm25 <= 30) {
+                pm25Badge.textContent = 'Выше нормы';
+                pm25Badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+                pm25Desc.textContent = 'Умеренное содержание мелких частиц. Вдоль дорог возможен лёгкий запах выхлопов.';
+            } else {
+                pm25Badge.textContent = 'Повышено';
+                pm25Badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700';
+                pm25Desc.textContent = 'Высокая концентрация тонкой пыли/дыма. Лучше использовать очиститель воздуха дома.';
+            }
+
+            // Карточка PM10
+            document.getElementById('pm10-val').textContent = district.pm10;
+            const pm10Badge = document.getElementById('pm10-badge');
+            const pm10Desc = document.getElementById('pm10-desc');
+            if (district.pm10 <= 30) {
+                pm10Badge.textContent = 'Норма';
+                pm10Badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+                pm10Desc.textContent = 'Дорожной пыли и крупной взвеси в воздухе минимум. Слизистые не раздражаются.';
+            } else if (district.pm10 <= 55) {
+                pm10Badge.textContent = 'Умеренно';
+                pm10Badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+                pm10Desc.textContent = 'В сухую погоду у обочин поднимается пыль. После прогулки полезно умыться.';
+            } else {
+                pm10Badge.textContent = 'Пыльно';
+                pm10Badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700';
+                pm10Desc.textContent = 'В воздухе много пыли. Закройте форточки и сделайте влажную уборку.';
+            }
+
+            // Погода: температура, влажность, ветер
+            const sign = district.temp > 0 ? '+' : '';
+            document.getElementById('temp-val').textContent = `${sign}${district.temp}°`;
+
+            document.getElementById('humidity-val').textContent = `${district.humidity}%`;
+            const humBadge = document.getElementById('humidity-badge');
+            if (district.humidity >= 40 && district.humidity <= 65) {
+                humBadge.textContent = 'Оптимально';
+                humBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700';
+            } else if (district.humidity < 40) {
+                humBadge.textContent = 'Суховато';
+                humBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+            } else {
+                humBadge.textContent = 'Влажно';
+                humBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700';
+            }
+
+            document.getElementById('wind-val').textContent = district.windSpeed;
+            document.getElementById('wind-dir').textContent = district.windDir;
+            const windBadge = document.getElementById('wind-badge');
+            if (district.windSpeed >= 2.5) {
+                windBadge.textContent = 'Проветривает город';
+                windBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+            } else {
+                windBadge.textContent = 'Слабый перенос';
+                windBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+            }
+        }
+
+        function renderChart(district) {
+            const dataPoints = state.chartTab === 'hourly' ? district.hourly : district.weekly;
+            const barsContainer = document.getElementById('chart-bars-container');
+            const labelsContainer = document.getElementById('chart-labels-container');
+
+            // Подстраиваем количество колонок сетки (8 для часов, 7 для дней недели)
+            const colsClass = dataPoints.length === 7 ? 'grid-cols-7' : 'grid-cols-8';
+            barsContainer.className = `grid ${colsClass} gap-2 sm:gap-3 items-end h-44 sm:h-52 pt-4 pb-1 px-1 border-b border-slate-100`;
+            labelsContainer.className = `grid ${colsClass} gap-2 sm:gap-3 pt-2 px-1 text-center`;
+
+            barsContainer.innerHTML = '';
+            labelsContainer.innerHTML = '';
+
+            // Находим активную точку по умолчанию
+            const defaultPoint = dataPoints.find(p => p.isCurrent) || dataPoints[0];
+            updateChartDetail(defaultPoint);
+
+            dataPoints.forEach((point) => {
+                const status = getAirStatusConfig(point.score);
+                const heightPercent = Math.max(18, point.score); // минимальная высота столбика для читаемости
+
+                // Кнопка-столбик
+                const barWrapper = document.createElement('button');
+                barWrapper.type = 'button';
+                barWrapper.className = 'group flex flex-col items-center justify-end h-full w-full focus:outline-none';
+                barWrapper.onclick = () => updateChartDetail(point);
+
+                barWrapper.innerHTML = `
+                    <span class="text-[11px] sm:text-xs font-bold text-slate-600 mb-1.5 group-hover:text-slate-900 transition">
+                        ${point.score}
+                    </span>
+                    <div style="height: ${heightPercent}%" class="w-full max-w-[38px] rounded-t-xl ${status.barClass} transition-all duration-500 relative ${point.isCurrent ? 'ring-2 ring-offset-2 ring-slate-900/20' : ''}"></div>
+                `;
+                barsContainer.appendChild(barWrapper);
+
+                // Подпись под столбиком
+                const labelEl = document.createElement('div');
+                labelEl.className = point.isCurrent
+                    ? 'text-[11px] sm:text-xs font-bold text-slate-900'
+                    : 'text-[11px] sm:text-xs font-medium text-slate-400';
+                labelEl.textContent = point.label;
+                labelsContainer.appendChild(labelEl);
+            });
+        }
+
+        function updateChartDetail(point) {
+            const status = getAirStatusConfig(point.score);
+            const detailEl = document.getElementById('chart-selected-detail');
+            detailEl.textContent = `${point.label}: ${point.score} баллов (${status.shortLabel})`;
+        }
+
+        function renderDistrictsOverview() {
+            const listEl = document.getElementById('districts-overview-list');
+            listEl.innerHTML = '';
+
+            state.districts.forEach(district => {
+                const status = getAirStatusConfig(district.purityIndex);
+                const isSelected = district.id === state.selectedDistrictId;
+
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.onclick = () => {
+                    selectDistrict(district.id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                };
+                row.className = `w-full py-3.5 px-2 flex items-center justify-between gap-3 text-left hover:bg-slate-50/90 rounded-xl transition ${isSelected ? 'bg-slate-50/70' : ''}`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-3 h-3 rounded-full shrink-0 ${status.dotColor}"></span>
+                        <div class="truncate">
+                            <div class="text-sm font-semibold text-slate-900 truncate">${district.fullName}</div>
+                            <div class="text-xs text-slate-400 mt-0.5">PM2.5: ${district.pm25} мкг/м³ • Ветер ${district.windSpeed} м/с</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <span class="hidden sm:inline-block text-xs font-semibold px-2.5 py-1 rounded-full ${status.badgeBg}">
+                            ${status.shortLabel}
+                        </span>
+                        <div class="text-right w-12">
+                            <span class="text-base font-extrabold text-slate-900">${district.purityIndex}</span>
+                            <span class="text-[11px] text-slate-400 block -mt-1">/100</span>
+                        </div>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        /**
+         * 7. ОБРАБОТЧИКИ ДЕЙСТВИЙ ПОЛЬЗОВАТЕЛЯ
+         */
+        function selectDistrict(districtId) {
+            state.selectedDistrictId = districtId;
+            renderAll();
+        }
+
+        function switchChartTab(tab) {
+            state.chartTab = tab;
+            const hourlyBtn = document.getElementById('tab-hourly');
+            const weeklyBtn = document.getElementById('tab-weekly');
+            const subtitle = document.getElementById('chart-subtitle');
+
+            if (tab === 'hourly') {
+                hourlyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-sm transition';
+                weeklyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition';
+                subtitle.textContent = 'Индекс чистоты воздуха по часам (выше столбик — свежее воздух)';
+            } else {
+                weeklyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-sm transition';
+                hourlyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition';
+                subtitle.textContent = 'Средний дневной индекс чистоты воздуха за 7 дней';
+            }
+
+            const currentDistrict = state.districts.find(d => d.id === state.selectedDistrictId) || state.districts[0];
+            renderChart(currentDistrict);
+        }
+
+        function showStatusBanner(text, classes) {
+            const banner = document.getElementById('status-banner');
+            const bannerText = document.getElementById('status-banner-text');
+            banner.className = `rounded-2xl px-4 py-3 text-sm font-medium flex items-center justify-between gap-3 fade-in ${classes}`;
+            bannerText.textContent = text;
+        }
+
+        function hideStatusBanner() {
+            document.getElementById('status-banner').classList.add('hidden');
+        }
+
+        function openInfoModal() {
+            const modal = document.getElementById('info-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeInfoModal() {
+            const modal = document.getElementById('info-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Закрытие модального окна по клику на затемнённый фон
+        document.getElementById('info-modal').addEventListener('click', function (e) {
+            if (e.target === this) {
+                closeInfoModal();
+            }
+        });
+
+        /**
+         * 8. ГЛАВНАЯ ФУНКЦИЯ ПОЛНОЙ ОТРИСОВКИ
+         */
+        function renderAll() {
+            const currentDistrict = state.districts.find(d => d.id === state.selectedDistrictId) || state.districts[0];
+            renderDistrictButtons();
+            renderHeroAndMetrics(currentDistrict);
+            renderChart(currentDistrict);
+            renderDistrictsOverview();
+        }
+
+        // Запуск приложения при загрузке страницы
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+        });
+    </script>
+</body>
+</html>
